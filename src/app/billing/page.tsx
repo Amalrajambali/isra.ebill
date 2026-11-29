@@ -16,6 +16,7 @@ import { buildInvoicePdfUrl, buildShareMessage, buildWhatsAppUrl, downloadInvoic
 import { listInvoices, upsertInvoice } from '@/lib/invoice-api';
 import { adjustProductStock, loadProducts } from '@/lib/product-store';
 import { addCustomer, loadCustomers, upsertCustomer } from '@/lib/customer-store';
+import { isVoucherActive, VOUCHER_AMOUNT, VOUCHER_END_DATE } from '@/lib/promotions';
 
 const WALK_IN_CUSTOMER_NAME = 'Walk-in Customer';
 
@@ -33,6 +34,7 @@ export default function NewInvoice() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [successInvoice, setSuccessInvoice] = useState<Invoice | null>(null);
   const [pdfUploadStatus, setPdfUploadStatus] = useState<'idle' | 'uploaded'>('idle');
+  const [applyVoucher, setApplyVoucher] = useState(false);
   const deferredSearchTerm = useDeferredValue(searchTerm);
   const [customerSearchTerm, setCustomerSearchTerm] = useState('');
   const deferredCustomerSearchTerm = useDeferredValue(customerSearchTerm);
@@ -128,7 +130,12 @@ export default function NewInvoice() {
   const removeItem = (id: string) => setItems(items.filter(i => i.productId !== id));
 
   const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-  const totalDiscount = items.reduce((acc, item) => acc + item.discount, 0);
+  const itemDiscount = items.reduce((acc, item) => acc + item.discount, 0);
+  const voucherAvailable = isVoucherActive();
+  const voucherDiscount = voucherAvailable && applyVoucher
+    ? Math.min(VOUCHER_AMOUNT, Math.max(0, subtotal - itemDiscount))
+    : 0;
+  const totalDiscount = itemDiscount + voucherDiscount;
   const grandTotal = subtotal - totalDiscount;
 
   const handleGenerateInvoice = async () => {
@@ -228,6 +235,7 @@ export default function NewInvoice() {
         items,
         subtotal,
         totalDiscount,
+        ...(voucherDiscount > 0 ? { voucherDiscount } : {}),
         grandTotal,
         pdfUrl,
         pdfUploadStatus: 'uploaded',
@@ -404,6 +412,7 @@ export default function NewInvoice() {
                   setIsExistingCustomer(false);
                   setCustomerSearchTerm('');
                   setItems([]);
+                  setApplyVoucher(false);
                 }}
               >Create New Invoice</Button>
             </div>
@@ -724,10 +733,32 @@ export default function NewInvoice() {
                   <span className="font-bold">{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-white/70">Total Discount</span>
-                  <span className="font-bold text-green-400">-{formatCurrency(totalDiscount)}</span>
+                  <span className="text-white/70">Item Discount</span>
+                  <span className="font-bold text-green-400">-{formatCurrency(itemDiscount)}</span>
                 </div>
+                {voucherDiscount > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-white/70">Voucher Discount</span>
+                    <span className="font-bold text-green-400">-{formatCurrency(voucherDiscount)}</span>
+                  </div>
+                )}
               </div>
+              {voucherAvailable && (
+                <label className="flex items-start gap-3 rounded-xl border border-white/25 bg-white/10 p-3 cursor-pointer">
+                  <Checkbox
+                    id="voucher-discount"
+                    checked={applyVoucher}
+                    onCheckedChange={(checked) => setApplyVoucher(checked === true)}
+                    className="mt-0.5 border-white data-[state=checked]:bg-white data-[state=checked]:text-primary"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold">Apply Voucher Discount ({formatCurrency(VOUCHER_AMOUNT)} off)</span>
+                    <span className="block text-xs text-white/70">
+                      Valid till {new Date(`${VOUCHER_END_DATE}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </span>
+                  </span>
+                </label>
+              )}
               <div className="flex justify-between items-center py-2">
                 <span className="text-xl font-bold">Total Amount</span>
                 <span className="text-3xl font-bold text-secondary">{formatCurrency(grandTotal)}</span>

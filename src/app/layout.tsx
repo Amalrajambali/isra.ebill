@@ -4,6 +4,8 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { PwaRegister } from '@/components/pwa-register';
 import { AuthProvider } from '@/components/auth-provider';
+import { festiveThemeScript } from '@/lib/promotions';
+import { Snowfall } from '@/components/snowfall';
 
 export const metadata: Metadata = {
   title: 'ISRA EthniConnect | Boutique Billing',
@@ -36,8 +38,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: festiveThemeScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet" />
@@ -46,6 +49,7 @@ export default function RootLayout({
       <body className="font-body antialiased bg-background">
         <AuthProvider>
           <PwaRegister />
+          <Snowfall />
           {children}
           <Toaster />
         </AuthProvider>

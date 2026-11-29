@@ -39,7 +39,9 @@ export interface Invoice {
   customerAddress: string;
   items: InvoiceItem[];
   subtotal: number;
+  // Includes item discounts and any voucher discount.
   totalDiscount: number;
+  voucherDiscount?: number;
   grandTotal: number;
   pdfUrl?: string;
   pdfPublicId?: string;

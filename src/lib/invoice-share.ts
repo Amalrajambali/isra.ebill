@@ -1,4 +1,5 @@
 import type { Invoice } from '@/lib/types';
+import { getFestiveGreeting, isFestiveSeason } from '@/lib/promotions';
 
 export const normalizeWhatsAppNumber = (customerMobile: string) => {
   const digits = customerMobile.replace(/\D/g, '');
@@ -33,6 +34,8 @@ export const buildShareMessage = (invoice: Invoice) => {
       ? buildInvoiceBillUrl(invoice.invoiceNumber, window.location.origin)
       : invoice.pdfUrl || '';
 
+  const festive = isFestiveSeason(invoice.date) ? getFestiveGreeting(invoice.date) : null;
+
   return [
     'Dear Customer,',
     '',
@@ -40,11 +43,16 @@ export const buildShareMessage = (invoice: Invoice) => {
     '',
     `Invoice No: ${invoice.invoiceNumber}`,
     `Amount: ${formatWhatsAppAmount(invoice.grandTotal)}`,
+    ...(invoice.voucherDiscount
+      ? [`Voucher Discount: ${formatWhatsAppAmount(invoice.voucherDiscount)} saved`]
+      : []),
     '',
     'Invoice:',
     invoiceUrl,
     '',
-    'Happy Shopping!'
+    ...(festive
+      ? [`${festive.emoji} ${festive.title} ${festive.emoji}`, festive.line, '', 'Celebrate the season with our festive saree & churidar collections!']
+      : ['Happy Shopping!']),
   ].join('\n');
 }
 

@@ -61,3 +61,56 @@
     @apply font-headline tracking-tight text-primary;
   }
 }
+
+/* Festive red theme (Christmas / New Year) - enabled by a date check in layout.tsx */
+/* Kept outside @layer so Tailwind never purges it (class is added at runtime). */
+html.theme-festive {
+  --background: 0 70% 98%;
+  --foreground: 0 25% 22%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 25% 22%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 25% 22%;
+  --primary: 0 72% 54%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 354 82% 64%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 0 70% 95%;
+  --muted-foreground: 0 15% 45%;
+  --accent: 42 80% 55%;
+  --accent-foreground: 0 25% 22%;
+  --border: 0 60% 90%;
+  --input: 0 55% 87%;
+  --ring: 0 72% 60%;
+}
+
+/* Snowfall overlay (rendered only in the festive period by <Snowfall />) */
+.snowfall {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 60;
+}
+
+.snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(239, 68, 68, 0.35);
+  opacity: 0.85;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snow-fall {
+  0% { transform: translate3d(0, -10px, 0); }
+  50% { transform: translate3d(20px, 50vh, 0); }
+  100% { transform: translate3d(-10px, 105vh, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall { display: none; }
+}

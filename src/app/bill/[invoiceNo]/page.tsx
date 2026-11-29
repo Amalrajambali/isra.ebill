@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Download, FileText } from 'lucide-react';
 import { getAdminDb, isFirestoreConfigured } from '@/lib/firebase-admin';
 import type { Invoice } from '@/lib/types';
+import { getFestiveGreeting, isFestiveSeason } from '@/lib/promotions';
 import styles from './bill.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,7 @@ export default async function BillPage({ params }: { params: Promise<{ invoiceNo
   const customerName = invoice.customerName?.trim() || 'Walk-in Customer';
   const mobile = invoice.customerMobile?.trim();
   const address = invoice.customerAddress?.trim();
+  const festive = isFestiveSeason(invoice.date) ? getFestiveGreeting(invoice.date) : null;
 
   return (
     <div className={styles.page}>
@@ -119,6 +121,12 @@ export default async function BillPage({ params }: { params: Promise<{ invoiceNo
             <span>Sub Total</span>
             <span>{rupees(invoice.subtotal)}</span>
           </div>
+          {invoice.voucherDiscount ? (
+            <div className={styles.sumRow}>
+              <span>Voucher Discount</span>
+              <span>{rupees(invoice.voucherDiscount)}</span>
+            </div>
+          ) : null}
           <div className={styles.sumRow}>
             <span>Total Discount</span>
             <span>{rupees(invoice.totalDiscount)}</span>
@@ -134,11 +142,21 @@ export default async function BillPage({ params }: { params: Promise<{ invoiceNo
         </section>
 
         {/* Thank you */}
-        <section className={`${styles.card} ${styles.thanks}`}>
-          <p className={styles.thanksTitle}>Thank you for shopping with ISRA Churidars &amp; Sarees</p>
-          <p className={styles.happy}>Happy Shopping!</p>
-          <p className={styles.visit}>Visit us again for the latest saree &amp; churidar collections</p>
-        </section>
+        {festive ? (
+          <section className={`${styles.card} ${styles.thanks} ${styles.festive}`}>
+            <p className={styles.festiveEmoji} aria-hidden="true">{festive.emoji} ✨ {festive.emoji}</p>
+            <p className={styles.festiveTitle}>{festive.title}</p>
+            <p className={styles.festiveLine}>{festive.line}</p>
+            <p className={styles.thanksTitle}>Thank you for shopping with ISRA Churidars &amp; Sarees</p>
+            <p className={styles.visit}>Celebrate the season with our festive saree &amp; churidar collections</p>
+          </section>
+        ) : (
+          <section className={`${styles.card} ${styles.thanks}`}>
+            <p className={styles.thanksTitle}>Thank you for shopping with ISRA Churidars &amp; Sarees</p>
+            <p className={styles.happy}>Happy Shopping!</p>
+            <p className={styles.visit}>Visit us again for the latest saree &amp; churidar collections</p>
+          </section>
+        )}
 
         {/* Actions */}
         <section className={styles.card}>
