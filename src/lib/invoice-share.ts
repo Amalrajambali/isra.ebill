@@ -51,7 +51,7 @@ export const buildShareMessage = (invoice: Invoice) => {
     invoiceUrl,
     '',
     ...(festive
-      ? [`${festive.emoji} ${festive.title} ${festive.emoji}`, festive.line, '', 'Celebrate the season with our festive saree & churidar collections!']
+      ? [`${festive.emoji} ${festive.title} ${festive.emoji}`, festive.line]
       : ['Happy Shopping!']),
   ].join('\n');
 }
