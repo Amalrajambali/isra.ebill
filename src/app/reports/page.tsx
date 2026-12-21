@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Calendar, IndianRupee, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/lib/formatters';
 import { listInvoices } from '@/lib/invoice-api';
 import type { Invoice } from '@/lib/types';
@@ -55,75 +54,68 @@ export default function RevenueReports() {
   const revenueChange = selectedRevenue - previousRevenue;
   const revenueChangePercent = previousRevenue > 0 ? (revenueChange / previousRevenue) * 100 : null;
 
+  const isGrowth = revenueChange >= 0;
+  const saleCount = (count: number) => `${count} sale${count === 1 ? '' : 's'}`;
+
   return (
-    <Shell>
-      <div className="space-y-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-headline font-bold">Revenue Reports</h1>
-            <p className="mt-1 text-muted-foreground">Review monthly sales and compare growth or loss.</p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href="/">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Dashboard
-            </Link>
-          </Button>
+    <Shell title="Reports" subtitle="Review monthly sales and compare growth or loss.">
+      <div className="space-y-4">
+        <div className="relative sm:max-w-xs">
+          <select
+            aria-label="Select revenue month"
+            value={selectedMonth}
+            onChange={(event) => setSelectedMonth(event.target.value)}
+            className="h-12 w-full appearance-none rounded-xl border border-input bg-card px-4 pr-11 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+          >
+            {monthOptions.map((month) => (
+              <option key={month} value={month}>{formatMonth(month)}</option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         </div>
 
-        <Card className="border-none bg-primary text-white shadow-lg">
-          <CardContent className="flex flex-col gap-2 p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm text-white/70">Total Revenue</p>
-              <p className="mt-1 text-3xl font-bold">{isLoading ? 'Loading…' : formatCurrency(totalRevenue)}</p>
-              <p className="mt-1 text-xs text-white/70">All recorded sales</p>
-            </div>
-            <IndianRupee className="h-10 w-10 text-secondary" />
-          </CardContent>
-        </Card>
+        <section className="rounded-3xl bg-hero p-5 text-hero-foreground sm:p-7">
+          <p className="font-medium text-hero-foreground/80">{formatMonth(selectedMonth)} revenue</p>
+          {isLoading ? <Skeleton className="my-1 h-10 w-48 bg-white/15" /> : (
+            <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{formatCurrency(selectedRevenue)}</p>
+          )}
+          <p className="mt-1 text-sm text-hero-foreground/80">{isLoading ? 'Loading report…' : saleCount(selectedInvoices.length)}</p>
+        </section>
 
-        <Card className="border-none shadow-md">
-          <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 font-headline">
-                <Calendar className="h-5 w-5 text-secondary" /> Monthly Revenue
-              </CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">Compare the selected month with {formatMonth(previousMonth)}.</p>
-            </div>
-            <select
-              aria-label="Select revenue month"
-              value={selectedMonth}
-              onChange={(event) => setSelectedMonth(event.target.value)}
-              className="h-10 rounded-md border border-input bg-background px-3 text-sm font-medium"
-            >
-              {monthOptions.map((month) => (
-                <option key={month} value={month}>{formatMonth(month)}</option>
-              ))}
-            </select>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl border bg-slate-50 p-4">
-              <p className="text-xs uppercase tracking-widest text-muted-foreground">{formatMonth(selectedMonth)} Revenue</p>
-                <p className="mt-2 text-2xl font-bold text-primary">{isLoading ? 'Loading…' : formatCurrency(selectedRevenue)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{selectedInvoices.length} sale{selectedInvoices.length === 1 ? '' : 's'}</p>
-            </div>
-            <div className="rounded-xl border bg-slate-50 p-4">
-              <p className="text-xs uppercase tracking-widest text-muted-foreground">Previous Month</p>
-                <p className="mt-2 text-2xl font-bold text-primary">{isLoading ? 'Loading…' : formatCurrency(previousRevenue)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{formatMonth(previousMonth)} · {previousInvoices.length} sale{previousInvoices.length === 1 ? '' : 's'}</p>
-            </div>
-            <div className="rounded-xl border bg-slate-50 p-4">
-              <p className="text-xs uppercase tracking-widest text-muted-foreground">Growth / Loss</p>
-              <p className={`mt-2 flex items-center gap-2 text-2xl font-bold ${revenueChange >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                {revenueChange >= 0 ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
-                {isLoading ? 'Loading…' : <>{revenueChange >= 0 ? '+' : ''}{formatCurrency(revenueChange)}</>}
-              </p>
-              <p className={`mt-1 text-xs ${revenueChange >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                {isLoading ? 'Loading report…' : revenueChangePercent === null
-                  ? (selectedRevenue > 0 ? 'New revenue' : 'No change')
-                  : `${revenueChangePercent >= 0 ? '+' : ''}${revenueChangePercent.toFixed(1)}% from previous month`}
-              </p>
-            </div>
-          </CardContent>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Card className="p-4 sm:p-5">
+            <p className="text-sm font-medium text-muted-foreground">Compared with {formatMonth(previousMonth)}</p>
+            {isLoading ? <Skeleton className="mt-2 h-8 w-32" /> : (
+              <>
+                <p className={`mt-1 flex items-center gap-2 text-2xl font-bold tabular-nums ${isGrowth ? 'text-success' : 'text-destructive'}`}>
+                  {isGrowth ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
+                  {isGrowth ? '+' : ''}{formatCurrency(revenueChange)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {revenueChangePercent === null
+                    ? (selectedRevenue > 0 ? 'New revenue' : 'No change')
+                    : `${revenueChangePercent >= 0 ? '+' : ''}${revenueChangePercent.toFixed(1)}% from previous month`}
+                </p>
+              </>
+            )}
+          </Card>
+          <Card className="p-4 sm:p-5">
+            <p className="text-sm font-medium text-muted-foreground">{formatMonth(previousMonth)} revenue</p>
+            {isLoading ? <Skeleton className="mt-2 h-8 w-32" /> : (
+              <>
+                <p className="mt-1 text-2xl font-bold tabular-nums">{formatCurrency(previousRevenue)}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{saleCount(previousInvoices.length)}</p>
+              </>
+            )}
+          </Card>
+        </div>
+
+        <Card className="flex items-center justify-between gap-4 p-4 sm:p-5">
+          <div>
+            <p className="font-semibold">All-time revenue</p>
+            <p className="text-sm text-muted-foreground">{isLoading ? 'Loading…' : saleCount(invoices.length)}</p>
+          </div>
+          {isLoading ? <Skeleton className="h-7 w-28" /> : <p className="text-xl font-bold tabular-nums">{formatCurrency(totalRevenue)}</p>}
         </Card>
       </div>
     </Shell>

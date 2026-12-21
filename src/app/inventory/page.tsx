@@ -2,11 +2,12 @@
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { EmptyState, FilterChips, RowSkeletons, SearchField } from '@/components/list-parts';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, Search, Filter, Edit3, Trash2, AlertTriangle, Package } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
 import { Product, Category } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -15,9 +16,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { addProduct, deleteProduct, loadProducts, updateProduct } from '@/lib/product-store';
 import { useToast } from '@/hooks/use-toast';
-import { Skeleton } from '@/components/ui/skeleton';
 
 const CATEGORIES: Category[] = ['Churidar', 'Saree', 'Kurti', 'Dupatta', 'Shawl', 'Other'];
+
+type ProductFilter = 'all' | 'low' | Category;
+
+const FILTERS: Array<{ value: ProductFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'low', label: 'Low stock' },
+  ...CATEGORIES.map((category) => ({ value: category, label: category })),
+];
 
 type ProductDraft = {
   id?: string;
@@ -41,6 +49,8 @@ export default function AddProducts() {
   const [isSaving, setIsSaving] = useState(false);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState<ProductFilter>('all');
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const deferredSearchTerm = useDeferredValue(searchTerm);
@@ -61,7 +71,7 @@ export default function AddProducts() {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
-  const filteredProducts = useMemo(
+  const searchedProducts = useMemo(
     () =>
       products.filter(
         (p) =>
@@ -70,6 +80,10 @@ export default function AddProducts() {
           p.id.includes(deferredSearchTerm),
       ),
     [products, deferredSearchTerm],
+  );
+
+  const filteredProducts = searchedProducts.filter((p) =>
+    filter === 'all' || (filter === 'low' ? p.stockQuantity < 5 : p.category === filter),
   );
 
   const openAddDialog = () => {
@@ -124,8 +138,6 @@ export default function AddProducts() {
   };
 
   const handleDelete = async (product: Product) => {
-    if (!window.confirm(`Delete ${product.name}?`)) return;
-
     setDeletingProductId(product.id);
     try {
       const nextProducts = await deleteProduct(product.id);
@@ -140,86 +152,80 @@ export default function AddProducts() {
   };
 
   return (
-    <Shell>
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-3xl font-headline font-bold">Add Products</h1>
-            <p className="text-muted-foreground">Manage boutique products, stock, and pricing from one place.</p>
-          </div>
-          <Button className="bg-secondary shadow-lg" onClick={openAddDialog}>
-            <Plus className="mr-2 h-4 w-4" /> Add Product
-          </Button>
-        </div>
+    <Shell
+      title="Products"
+      subtitle="Manage boutique products, stock, and pricing from one place."
+      action={<Button onClick={openAddDialog}><Plus /> Add</Button>}
+    >
+      <div className="space-y-4">
+        <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Name, category or ID" />
+        <FilterChips label="Filter products" options={FILTERS} value={filter} onChange={setFilter} />
 
-        <div className="flex flex-col gap-4 md:flex-row">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, category or ID..."
-              className="pl-10 h-11"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+        <Card className="overflow-hidden">
+          {isLoading ? <RowSkeletons count={7} /> : filteredProducts.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={products.length === 0 ? 'No products yet' : 'No matching products'}
+              hint={products.length === 0 ? 'Add a product to start billing it.' : 'Try another search or filter.'}
             />
-          </div>
-          <Button variant="outline" className="md:w-auto">
-            <Filter className="mr-2 h-4 w-4" /> Filters
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {isLoading ? Array.from({ length: 6 }, (_, index) => <Card key={`product-skeleton-${index}`} className="h-48 animate-pulse bg-muted" />) : filteredProducts.map((p) => (
-            <Card key={p.id} className="group overflow-hidden border-none shadow-md transition-shadow hover:shadow-lg">
-              <CardContent className="space-y-4 p-4">
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-primary/10 text-primary hover:bg-primary/10">{p.category}</Badge>
-                  {p.stockQuantity < 5 && <Badge variant="destructive">LOW STOCK</Badge>}
-                </div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-lg font-bold leading-none">{p.name}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">ID: #ISRA-{p.id.padStart(4, '0')}</p>
-                  </div>
-                  <p className="shrink-0 text-lg font-bold text-secondary">{formatCurrency(p.sellingPrice)}</p>
-                </div>
-
-                <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={cn(
-                        'h-2 w-2 rounded-full',
-                        p.stockQuantity > 10 ? 'bg-green-500' : p.stockQuantity > 5 ? 'bg-amber-500' : 'bg-destructive',
-                      )}
-                    />
-                    <span className="text-sm font-medium">Stock: {p.stockQuantity} Units</span>
-                  </div>
-                  {p.stockQuantity < 5 && <AlertTriangle className="h-4 w-4 text-destructive" />}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="sm" className="w-full" onClick={() => openEditDialog(p)}>
-                    <Edit3 className="mr-1 h-3 w-3" /> Edit
+          ) : (
+            <ul className="divide-y">
+              {filteredProducts.map((p) => (
+                <li key={p.id} className="flex items-center pr-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditDialog(p)}
+                    title={`Edit ${p.name}`}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3.5 pl-4 pr-2 text-left transition-colors hover:bg-muted/50 active:bg-muted"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{p.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{p.category}, #ISRA-{p.id.padStart(4, '0')}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-bold tabular-nums">{formatCurrency(p.sellingPrice)}</span>
+                      <span
+                        className={cn(
+                          'block text-sm font-medium tabular-nums',
+                          p.stockQuantity > 10 ? 'text-success' : p.stockQuantity >= 5 ? 'text-warning' : 'text-destructive',
+                        )}
+                      >
+                        {p.stockQuantity === 0 ? 'Out of stock' : `${p.stockQuantity} in stock`}
+                      </span>
+                    </span>
+                  </button>
+                  <Button variant="ghost" size="icon" className="hidden shrink-0 text-muted-foreground sm:inline-flex" onClick={() => openEditDialog(p)} aria-label={`Edit ${p.name}`}>
+                    <Pencil />
                   </Button>
-                  <Button variant="ghost" size="sm" className="w-full text-destructive hover:bg-destructive/10" onClick={() => handleDelete(p)} disabled={deletingProductId === p.id}>
-                    <Trash2 className="mr-1 h-3 w-3" /> {deletingProductId === p.id ? 'Deleting…' : 'Delete'}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                    onClick={() => setProductToDelete(p)}
+                    disabled={deletingProductId === p.id}
+                    aria-label={`Delete ${p.name}`}
+                  >
+                    <Trash2 />
                   </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-        {!isLoading && filteredProducts.length === 0 && (
-          <div className="rounded-xl border-2 border-dashed py-16 text-center text-muted-foreground">
-            <Package className="mx-auto mb-3 h-12 w-12 opacity-20" />
-            <p>No matching products found.</p>
-          </div>
-        )}
+        <ConfirmDialog
+          open={productToDelete !== null}
+          title={`Delete ${productToDelete?.name ?? 'product'}?`}
+          description="It will no longer be available for billing. Past invoices are not affected."
+          confirmLabel="Delete"
+          onConfirm={() => productToDelete && handleDelete(productToDelete)}
+          onClose={() => setProductToDelete(null)}
+        />
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="sm:max-w-[460px]">
+          <DialogContent aria-describedby={undefined}>
             <DialogHeader>
-              <DialogTitle className="font-headline">{draft.id ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+              <DialogTitle>{draft.id ? 'Edit product' : 'Add product'}</DialogTitle>
             </DialogHeader>
 
             <div className="grid gap-4 py-2">
@@ -233,7 +239,7 @@ export default function AddProducts() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2">
                   <Label htmlFor="category">Category</Label>
                   <Select
@@ -267,7 +273,7 @@ export default function AddProducts() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="stock">Initial Stock</Label>
+                <Label htmlFor="stock">{draft.id ? 'Stock' : 'Initial Stock'}</Label>
                 <Input
                   id="stock"
                   type="number"
@@ -279,12 +285,10 @@ export default function AddProducts() {
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button variant="outline" onClick={() => setDialogOpen(false)} className="w-full sm:w-auto">
-                Cancel
-              </Button>
-              <Button className="w-full bg-primary sm:w-auto" onClick={handleSave} disabled={isSaving}>
-                {isSaving ? 'Saving…' : draft.id ? 'Save Changes' : 'Add to Inventory'}
+            <DialogFooter>
+              <Button variant="outline" size="lg" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button size="lg" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Saving…' : draft.id ? 'Save changes' : 'Add product'}
               </Button>
             </DialogFooter>
           </DialogContent>

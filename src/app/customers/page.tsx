@@ -3,18 +3,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { EmptyState, RowSkeletons, SearchField } from '@/components/list-parts';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { UserPlus, Search, Phone, MapPin, History, Sparkles, Save, X, Pencil } from 'lucide-react';
+import { ChartNoAxesColumn, MapPin, Pencil, Phone, Plus, ReceiptText, Users } from 'lucide-react';
 import { Customer } from '@/lib/types';
-import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { addCustomer, loadCustomers, updateCustomer } from '@/lib/customer-store';
 import { useToast } from '@/hooks/use-toast';
-import { Skeleton } from '@/components/ui/skeleton';
+import { formatDate } from '@/lib/formatters';
 
 type CustomerDraft = {
   id?: string;
@@ -155,103 +155,69 @@ export default function Customers() {
   const router = useRouter();
 
   return (
-    <Shell>
-      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-headline font-bold">Customer Registry</h1>
-            <p className="text-muted-foreground">Manage relationships and shopper preferences.</p>
-          </div>
-          <Button className="bg-secondary shadow-lg" onClick={openAddDialog}>
-            <UserPlus className="mr-2 h-4 w-4" /> Add Customer
-          </Button>
-        </div>
+    <Shell
+      title="Customers"
+      subtitle="Manage relationships and shopper preferences."
+      action={<Button onClick={openAddDialog}><Plus /> Add</Button>}
+    >
+      <div className="space-y-4">
+        <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Name or mobile number" />
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by name or mobile number..."
-            className="pl-10 h-12"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {isLoading ? Array.from({ length: 6 }, (_, index) => <Card key={`customer-skeleton-${index}`} className="h-64 animate-pulse bg-muted" />) : filtered.map((c) => (
-            <Card key={c.id} className="border-none shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="h-2 bg-primary"></div>
-              <CardContent className="p-6">
-                <div className="flex items-center gap-4 mb-4">
-                  <Avatar className="h-12 w-12 border-2 border-primary/10">
-                    <AvatarFallback className="bg-primary/5 text-primary font-bold">
-                      {c.name.charAt(0)}
-                    </AvatarFallback>
+        {isLoading ? (
+          <Card><RowSkeletons count={6} /></Card>
+        ) : filtered.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={Users}
+              title={customers.length === 0 ? 'No customers yet' : 'No matching customers'}
+              hint={customers.length === 0 ? 'Add one here, or enter their details on a new bill.' : 'Check the spelling, or search by mobile number.'}
+            />
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((c) => (
+              <Card key={c.id} className="flex flex-col p-4">
+                <div className="flex items-start gap-3">
+                  <Avatar className="h-12 w-12">
+                    <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">{c.name.charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="truncate font-bold text-lg leading-none">{c.name}</h3>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => openEditDialog(c)} title={`Edit ${c.name}`} aria-label={`Edit ${c.name}`}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                      <Phone className="h-3 w-3" /> {c.mobile}
+                    <h2 className="truncate font-semibold">{c.name}</h2>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {c.totalOrders} {c.totalOrders === 1 ? 'order' : 'orders'}
+                      {c.lastPurchaseDate && `, last on ${formatDate(c.lastPurchaseDate)}`}
                     </p>
                   </div>
-                </div>
-
-                <div className="space-y-3 text-sm">
-                  <div className="flex items-start gap-2 text-muted-foreground">
-                    <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-secondary" />
-                    <p className="line-clamp-2">{c.address || 'No address added'}</p>
-                  </div>
-                  <div className="flex items-center justify-between py-2 border-t mt-4">
-                    <div className="text-center flex-1 border-r">
-                      <p className="text-xs text-muted-foreground uppercase">Orders</p>
-                      <p className="font-bold text-primary">{c.totalOrders}</p>
-                    </div>
-                    <div className="text-center flex-1">
-                      <p className="text-xs text-muted-foreground uppercase">Last Visit</p>
-                      <p className="font-bold text-primary">{c.lastPurchaseDate || 'N/A'}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 mt-6">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => router.push(`/history?query=${encodeURIComponent(c.mobile)}`)}
-                  >
-                    <History className="mr-1 h-3 w-3" /> History
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => router.push(`/history?query=${encodeURIComponent(c.mobile)}&insights=1`)}
-                  >
-                    <Sparkles className="mr-1 h-3 w-3" /> Insights
+                  <Button variant="ghost" size="icon" className="-mr-2 -mt-1.5 shrink-0 text-muted-foreground" onClick={() => openEditDialog(c)} aria-label={`Edit ${c.name}`}>
+                    <Pencil />
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {!isLoading && filtered.length === 0 && (
-          <div className="rounded-xl border-2 border-dashed py-16 text-center text-muted-foreground">
-            <Search className="mx-auto mb-3 h-12 w-12 opacity-20" />
-            <p>No matching customers found.</p>
+                <div className="mb-3 mt-1 text-sm">
+                  <a href={`tel:${c.mobile}`} aria-label={`Call ${c.name} on ${c.mobile}`} className="flex min-h-11 items-center gap-2 font-medium tabular-nums text-secondary">
+                    <Phone className="h-4 w-4 shrink-0" /> {c.mobile}
+                  </a>
+                  <p className="flex items-start gap-2 text-muted-foreground">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="line-clamp-2">{c.address || 'No address added'}</span>
+                  </p>
+                </div>
+                <div className="mt-auto grid grid-cols-2 gap-2">
+                  <Button variant="outline" onClick={() => router.push(`/history?query=${encodeURIComponent(c.mobile)}`)}>
+                    <ReceiptText /> Bills
+                  </Button>
+                  <Button variant="outline" onClick={() => router.push(`/history?query=${encodeURIComponent(c.mobile)}&insights=1`)}>
+                    <ChartNoAxesColumn /> Insights
+                  </Button>
+                </div>
+              </Card>
+            ))}
           </div>
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="sm:max-w-[480px]">
+          <DialogContent aria-describedby={undefined}>
             <DialogHeader>
-              <DialogTitle className="font-headline">{draft.id ? 'Edit Customer' : 'Add Customer'}</DialogTitle>
+              <DialogTitle>{draft.id ? 'Edit customer' : 'Add customer'}</DialogTitle>
             </DialogHeader>
 
             <div className="grid gap-4 py-2">
@@ -270,6 +236,7 @@ export default function Customers() {
                 <Input
                   id="customer-mobile"
                   value={draft.mobile}
+                  type="tel"
                   inputMode="numeric"
                   maxLength={10}
                   onChange={(e) => setDraft((current) => ({
@@ -291,12 +258,10 @@ export default function Customers() {
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button variant="outline" onClick={() => setDialogOpen(false)} className="w-full sm:w-auto">
-                <X className="mr-2 h-4 w-4" /> Cancel
-              </Button>
-              <Button className="w-full bg-primary sm:w-auto" onClick={handleSave} disabled={isSaving}>
-                <Save className="mr-2 h-4 w-4" /> {isSaving ? 'Saving…' : draft.id ? 'Save Changes' : 'Save Customer'}
+            <DialogFooter>
+              <Button variant="outline" size="lg" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button size="lg" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Saving…' : draft.id ? 'Save changes' : 'Save customer'}
               </Button>
             </DialogFooter>
           </DialogContent>

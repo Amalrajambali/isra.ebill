@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Card } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { EmptyState, FilterChips, RowSkeletons, SearchField } from '@/components/list-parts';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { Search, Filter, Eye, Download, MessageSquare, Calendar, Trash2 } from 'lucide-react';
+import { Download, EllipsisVertical, MessageCircle, ReceiptText, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { buildInvoicePdfUrl, buildShareMessage, buildWhatsAppUrl, downloadInvoicePdf } from '@/lib/invoice-share';
 import { deleteInvoice, listInvoices } from '@/lib/invoice-api';
@@ -17,14 +19,23 @@ import type { Invoice } from '@/lib/types';
 const getCustomerLabel = (invoice: Invoice) => invoice.customerName?.trim() || 'Walk-in Customer';
 const getCustomerMobileLabel = (invoice: Invoice) => invoice.customerMobile?.trim() || 'No mobile number';
 
+type Period = 'all' | 'today' | 'month';
+
+const PERIODS: Array<{ value: Period; label: string }> = [
+    { value: 'all', label: 'All time' },
+    { value: 'today', label: 'Today' },
+    { value: 'month', label: 'This month' },
+];
+
 export default function HistoryClient() {
-    const router = useRouter();
     const searchParams = useSearchParams();
     const queryParam = searchParams?.get('query') ?? '';
     const insightsMode = searchParams?.get('insights') === '1';
     const [searchTerm, setSearchTerm] = useState(queryParam);
     const [invoices, setInvoices] = useState<Invoice[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [period, setPeriod] = useState<Period>('all');
+    const [invoiceToDelete, setInvoiceToDelete] = useState<Invoice | null>(null);
     const [deletingInvoiceNo, setDeletingInvoiceNo] = useState<string | null>(null);
     const { toast } = useToast();
     const deferredSearchTerm = useDeferredValue(searchTerm);
@@ -48,7 +59,7 @@ export default function HistoryClient() {
         return () => window.removeEventListener('focus', onStorage);
     }, []);
 
-    const filtered = useMemo(() => invoices.filter(inv => {
+    const searched = useMemo(() => invoices.filter(inv => {
         const lower = deferredSearchTerm.toLowerCase();
         return (
             getCustomerLabel(inv).toLowerCase().includes(lower) ||
@@ -57,9 +68,11 @@ export default function HistoryClient() {
         );
     }), [invoices, deferredSearchTerm]);
 
-    const openDetails = (invoice: Invoice) => {
-        router.push(`/history/${encodeURIComponent(invoice.invoiceNumber)}`);
-    };
+    // Invoices are saved with a UTC date, so compare against the UTC date here too.
+    const today = new Date().toISOString().slice(0, 10);
+    const filtered = searched.filter((inv) =>
+        period === 'all' || (period === 'today' ? inv.date === today : inv.date.slice(0, 7) === today.slice(0, 7)),
+    );
 
     const resendWhatsApp = async (invoice: Invoice) => {
         const pdfUrl = invoice.pdfUrl || buildInvoicePdfUrl(invoice.invoiceNumber, window.location.origin);
@@ -102,8 +115,6 @@ export default function HistoryClient() {
     };
 
     const removeInvoice = async (invoice: Invoice) => {
-        if (!window.confirm(`Delete invoice ${invoice.invoiceNumber}?`)) return;
-
         setDeletingInvoiceNo(invoice.invoiceNumber);
         try {
             const next = await deleteInvoice(invoice.invoiceNumber);
@@ -117,104 +128,98 @@ export default function HistoryClient() {
         }
     };
 
-    return (
-        <Shell>
-            <div className="space-y-6">
-                <div>
-                    <h1 className="text-3xl font-headline font-bold">Transaction History</h1>
-                    <p className="text-muted-foreground">Review and manage past boutique orders.</p>
-                </div>
+    const total = filtered.reduce((sum, inv) => sum + inv.grandTotal, 0);
 
-                <Card className="border-none shadow-md">
-                    <CardHeader className="pb-4">
-                        <div className="flex flex-col md:flex-row gap-4">
-                            <div className="relative flex-1">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search by Invoice #, Customer or Phone..."
-                                    className="pl-10"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                />
-                            </div>
-                            <div className="flex gap-2">
-                                <Button variant="outline" className="flex-1 md:w-auto">
-                                    <Calendar className="mr-2 h-4 w-4" /> This Month
-                                </Button>
-                                <Button variant="outline" className="flex-1 md:w-auto">
-                                    <Filter className="mr-2 h-4 w-4" /> More Filters
-                                </Button>
-                            </div>
+    return (
+        <Shell title="History" subtitle="Review and manage past boutique orders.">
+            <div className="space-y-4">
+                <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Invoice, customer or phone" />
+                <FilterChips label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+
+                {insightsMode && filtered.length > 0 && (
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-3xl bg-hero p-5 text-hero-foreground sm:grid-cols-3">
+                        <div className="col-span-2 sm:col-span-1">
+                            <dt className="text-sm text-hero-foreground/80">Total spent</dt>
+                            <dd className="text-3xl font-bold tabular-nums">{formatCurrency(total)}</dd>
                         </div>
-                    </CardHeader>
-                    {insightsMode && filtered.length > 0 && (
-                        <CardContent className="grid gap-4 grid-cols-1 lg:grid-cols-3 pb-4">
-                            <div className="rounded-2xl border bg-slate-50 p-4">
-                                <p className="text-xs uppercase tracking-widest text-muted-foreground">Orders</p>
-                                <p className="mt-2 text-3xl font-bold text-primary">{filtered.length}</p>
-                            </div>
-                            <div className="rounded-2xl border bg-slate-50 p-4">
-                                <p className="text-xs uppercase tracking-widest text-muted-foreground">Total Revenue</p>
-                                <p className="mt-2 text-3xl font-bold text-secondary">
-                                    {formatCurrency(filtered.reduce((sum, inv) => sum + inv.grandTotal, 0))}
-                                </p>
-                            </div>
-                            <div className="rounded-2xl border bg-slate-50 p-4">
-                                <p className="text-xs uppercase tracking-widest text-muted-foreground">Last Order</p>
-                                <p className="mt-2 text-3xl font-bold text-primary">
-                                    {filtered.map((inv) => inv.date).sort().reverse()[0] || 'N/A'}
-                                </p>
-                            </div>
-                        </CardContent>
+                        <div>
+                            <dt className="text-sm text-hero-foreground/80">Orders</dt>
+                            <dd className="text-xl font-bold tabular-nums">{filtered.length}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-sm text-hero-foreground/80">Last order</dt>
+                            <dd className="text-xl font-bold">{formatDate(filtered.map((inv) => inv.date).sort().reverse()[0])}</dd>
+                        </div>
+                    </dl>
+                )}
+
+                {!isLoading && !insightsMode && filtered.length > 0 && (
+                    <p className="flex justify-between px-1 text-sm text-muted-foreground">
+                        <span>{filtered.length} {filtered.length === 1 ? 'invoice' : 'invoices'}</span>
+                        <span className="font-semibold tabular-nums text-foreground">{formatCurrency(total)}</span>
+                    </p>
+                )}
+
+                <Card className="overflow-hidden">
+                    {isLoading ? <RowSkeletons count={7} /> : filtered.length === 0 ? (
+                        <EmptyState icon={ReceiptText} title="No invoices found" hint="Try another search or a longer period." />
+                    ) : (
+                        <ul className="divide-y">
+                            {filtered.map((inv) => (
+                                <li key={inv.id} className="flex items-center pr-1.5">
+                                    <Link
+                                        href={`/history/${encodeURIComponent(inv.invoiceNumber)}`}
+                                        className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3.5 pl-4 pr-1 transition-colors hover:bg-muted/50 active:bg-muted"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold">{getCustomerLabel(inv)}</p>
+                                            <p className="truncate text-sm text-muted-foreground">{inv.invoiceNumber}, {formatDate(inv.date)}</p>
+                                            <p className="truncate text-sm text-muted-foreground">{getCustomerMobileLabel(inv)}</p>
+                                        </div>
+                                        <div className="shrink-0 text-right">
+                                            <p className="font-bold tabular-nums">{formatCurrency(inv.grandTotal)}</p>
+                                            <p className="text-sm font-medium text-success">Paid</p>
+                                        </div>
+                                    </Link>
+                                    <DropdownMenu modal={false}>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="shrink-0 text-muted-foreground"
+                                                aria-label={`Actions for ${inv.invoiceNumber}`}
+                                                disabled={deletingInvoiceNo === inv.invoiceNumber}
+                                            >
+                                                <EllipsisVertical className="!size-5" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5">
+                                            <DropdownMenuItem className="h-12 gap-3 rounded-xl px-3 text-base" onSelect={() => resendWhatsApp(inv)}>
+                                                <MessageCircle className="text-whatsapp" /> Send on WhatsApp
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem className="h-12 gap-3 rounded-xl px-3 text-base" onSelect={() => downloadPdf(inv)}>
+                                                <Download /> Download PDF
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem className="h-12 gap-3 rounded-xl px-3 text-base text-destructive focus:text-destructive" onSelect={() => setInvoiceToDelete(inv)}>
+                                                <Trash2 /> Delete invoice
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </li>
+                            ))}
+                        </ul>
                     )}
-                    <CardContent>
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground border-b bg-slate-50">
-                                    <tr>
-                                        <th className="text-left p-4">Invoice Details</th>
-                                        <th className="text-left p-4">Customer</th>
-                                        <th className="text-right p-4">Total Amount</th>
-                                        <th className="text-right p-4">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {isLoading ? <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">Loading transactions…</td></tr> : filtered.map((inv) => (
-                                        <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
-                                            <td className="p-4">
-                                                <p className="font-bold text-primary">{inv.invoiceNumber}</p>
-                                                <p className="text-xs text-muted-foreground">{formatDate(inv.date)}</p>
-                                            </td>
-                                            <td className="p-4">
-                                                <p className="font-bold">{getCustomerLabel(inv)}</p>
-                                                <p className="text-xs text-muted-foreground">{getCustomerMobileLabel(inv)}</p>
-                                            </td>
-                                            <td className="p-4 text-right">
-                                                <p className="font-bold text-secondary">{formatCurrency(inv.grandTotal)}</p>
-                                                <Badge variant="secondary" className="bg-green-100 text-green-700 hover:bg-green-100 border-none px-2 py-0">PAID</Badge>
-                                            </td>
-                                            <td className="p-4 text-right">
-                                                <div className="flex justify-end gap-1">
-                                                    <Button variant="ghost" size="icon" title="View Details" onClick={() => openDetails(inv)}><Eye className="h-4 w-4" /></Button>
-                                                    <Button variant="ghost" size="icon" title="Download PDF" onClick={() => downloadPdf(inv)}><Download className="h-4 w-4" /></Button>
-                                                    <Button variant="ghost" size="icon" title="Send WhatsApp" className="text-[#25D366]" onClick={() => resendWhatsApp(inv)}><MessageSquare className="h-4 w-4" /></Button>
-                                                    <Button variant="ghost" size="icon" title="Delete Invoice" className="text-destructive" onClick={() => removeInvoice(inv)} disabled={deletingInvoiceNo === inv.invoiceNumber}><Trash2 className="h-4 w-4" /></Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        {!isLoading && filtered.length === 0 && (
-                            <div className="text-center py-20 text-muted-foreground">
-                                <Search className="h-12 w-12 mx-auto mb-4 opacity-10" />
-                                <p>No matching transactions found.</p>
-                            </div>
-                        )}
-                    </CardContent>
                 </Card>
             </div>
+
+            <ConfirmDialog
+                open={invoiceToDelete !== null}
+                title={`Delete ${invoiceToDelete?.invoiceNumber ?? 'invoice'}?`}
+                description="This removes the invoice from your history and reports."
+                confirmLabel="Delete"
+                onConfirm={() => invoiceToDelete && removeInvoice(invoiceToDelete)}
+                onClose={() => setInvoiceToDelete(null)}
+            />
         </Shell>
     );
 }

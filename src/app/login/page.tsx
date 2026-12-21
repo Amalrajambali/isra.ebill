@@ -2,14 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/components/auth-provider';
-import { LockKeyhole, Mail, Sparkles } from 'lucide-react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,6 +15,7 @@ export default function LoginPage() {
   const { user, loading, signIn, signUp } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -57,85 +56,68 @@ export default function LoginPage() {
 
   if (loading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background p-4" role="status" aria-label="Loading sign in">
-        <div className="w-full max-w-md space-y-5 rounded-2xl border border-border bg-card p-8 shadow-xl">
-          <Skeleton className="mx-auto h-20 w-64" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
+      <div className="grid min-h-dvh place-items-center bg-[#1d0713] text-[#e7bb58]" role="status" aria-label="Loading sign in">
+        <span className="brand-mark w-32 animate-pulse" />
       </div>
     );
   }
 
   return (
-    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-background px-3 py-5 sm:px-6 sm:py-10">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-28 -top-32 h-80 w-80 rounded-full border border-accent/30" />
-      <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full border border-accent/20" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full border border-secondary/20" />
+    <div className="flex min-h-dvh flex-col bg-[#1d0713] md:grid md:grid-cols-2">
+      <section className="flex flex-1 flex-col justify-center px-6 pb-10 pt-[calc(env(safe-area-inset-top)+2.5rem)] text-[#f8f4ee] md:p-14">
+        <img src="/isra-logo-original.png" alt="ISRA Churidar & Sarees" width={1320} height={410} className="h-auto w-full max-w-[17rem] md:max-w-[22rem]" />
+        <p className="mt-5 max-w-[30ch] text-lg leading-snug text-[#f8f4ee]/80 md:mt-8 md:text-xl">
+          Billing, stock and customers for your boutique, in one place.
+        </p>
+      </section>
 
-      <Card className="relative grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xl sm:rounded-3xl md:grid-cols-2">
-        <section className="relative flex min-h-0 flex-col justify-between overflow-hidden bg-[#1d0713] p-5 text-primary-foreground sm:p-8 md:min-h-[560px] md:p-12">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-primary-foreground/10" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-primary-foreground/10" />
-          <div className="relative">
-            <img src="/isra-logo-original.png" alt="ISRA Churidar & Sarees" className="block h-auto w-full max-w-[15rem] sm:max-w-[18rem] md:max-w-[20rem]" />
-            <div className="mt-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/70 sm:mt-6 sm:text-xs sm:tracking-[0.24em] md:mt-8">
-              <span className="h-px w-6 bg-[#e7bb58] sm:w-8" /> Boutique management
+      <main className="rounded-t-3xl bg-background px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-8 md:flex md:items-center md:rounded-none md:p-14">
+        <div className="mx-auto w-full max-w-md space-y-5">
+          <h1 className="text-3xl font-bold">Sign in</h1>
+          <div className="space-y-2">
+            <Label htmlFor="email">Email address</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              className="h-14"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                className="h-14 pr-14"
+                enterKeyHint="go"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !isSubmitting) handleAuth('signIn');
+                }}
+              />
+              <button
+                type="button"
+                className="absolute right-0 top-0 grid h-14 w-14 place-items-center text-muted-foreground"
+                onClick={() => setShowPassword((current) => !current)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
             </div>
           </div>
-
-          <div className="relative mt-7 hidden md:block">
-            <Sparkles className="mb-4 h-5 w-5 text-[#e7bb58]" />
-            <h1 className="max-w-sm font-headline text-3xl leading-tight text-primary-foreground md:text-4xl">
-              A considered space for your business.
-            </h1>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-primary-foreground/70">
-              Keep billing, inventory, and customer records together, ready for the day ahead.
-            </p>
-          </div>
-
-          <p className="relative mt-10 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/50 md:block">
-            ISRA ETHNICS <span className="mx-2 text-accent">•</span> TIRUR
-          </p>
-        </section>
-
-        <section className="flex items-center p-5 sm:p-10 md:p-12">
-          <div className="w-full max-w-md">
-            <CardHeader className="mb-5 space-y-1.5 p-0 sm:mb-8 sm:space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-secondary">Welcome</p>
-              <CardTitle className="font-headline text-2xl sm:text-4xl">Sign in to continue</CardTitle>
-              <p className="text-sm text-muted-foreground">Access your boutique workspace securely.</p>
-            </CardHeader>
-            <CardContent className="space-y-4 p-0 sm:space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email address</Label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="email" type="email" autoComplete="email" className="h-11 pl-10 sm:h-12" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="password" type="password" autoComplete="current-password" className="h-11 pl-10 sm:h-12" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" />
-                </div>
-              </div>
-              <div className="grid gap-2.5 pt-1 sm:gap-3 sm:pt-2">
-                <Button className="h-11 w-full shadow-md sm:h-12" onClick={() => handleAuth('signIn')} disabled={isSubmitting}>
-                  {isSubmitting ? 'Please wait…' : 'Sign In'}
-                </Button>
-              </div>
-              <p className="hidden border-t border-border pt-5 text-center text-xs leading-5 text-muted-foreground sm:block">
-                Your store workspace, thoughtfully organized.
-              </p>
-            </CardContent>
-          </div>
-        </section>
-      </Card>
+          <Button size="lg" className="w-full" onClick={() => handleAuth('signIn')} disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </div>
+      </main>
     </div>
   );
 }

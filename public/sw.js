@@ -1,14 +1,18 @@
-const CACHE_NAME = 'isra-ethniconnect-v1';
+const CACHE_NAME = 'isra-ethniconnect-v2';
+const OFFLINE_URL = '/offline.html';
 const APP_SHELL = [
   '/',
   '/billing',
   '/customers',
   '/history',
   '/inventory',
+  '/reports',
   '/settings',
+  '/login',
+  OFFLINE_URL,
   '/manifest.json',
-  '/icon.svg',
-  '/icons/icon.svg',
+  '/isra-mark.png',
+  '/icons/icon-192.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,37 +31,50 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+const store = (request, response) => {
+  if (!response.ok) return;
+  const copy = response.clone();
+  caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+};
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  const requestUrl = new URL(event.request.url);
-  const isSameOrigin = requestUrl.origin === self.location.origin;
-  const isNavigation = event.request.mode === 'navigate';
+  const { origin, pathname } = new URL(event.request.url);
+  if (origin !== self.location.origin) return;
 
-  if (isNavigation) {
+  // Invoices, stock and customer data always come from the network.
+  if (pathname.startsWith('/api/')) return;
+
+  if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          store(event.request, response);
           return response;
         })
-        .catch(async () => {
-          const cached = await caches.match(event.request);
-          if (cached) return cached;
-          return caches.match('/');
-        })
+        .catch(async () =>
+          (await caches.match(event.request)) ||
+          // Same page with a different query, e.g. /history?query=...
+          (await caches.match(event.request, { ignoreSearch: true })) ||
+          caches.match(OFFLINE_URL)
+        )
     );
     return;
   }
 
-  if (isSameOrigin && requestUrl.pathname.startsWith('/_next/')) {
+  const isStatic =
+    pathname.startsWith('/_next/static/') ||
+    pathname.startsWith('/icons/') ||
+    pathname === '/isra-mark.png' ||
+    pathname === '/isra-logo-original.png';
+
+  if (isStatic) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          store(event.request, response);
           return response;
         });
       })

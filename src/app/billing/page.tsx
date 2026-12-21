@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ShoppingCart, Plus, Trash2, Save, Sparkles, User, Search, Phone, UserCheck, UserPlus, Share2, Download } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { formatCurrency } from '@/lib/formatters';
+import { Check, Download, MessageCircle, Minus, Plus, ShoppingBag, Trash2, UserCheck, UserPlus } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { EmptyState, SearchField } from '@/components/list-parts';
+import { formatCurrency, formatDate } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import { InvoiceItem, Customer, Product, Invoice } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { buildInvoicePdfUrl, buildShareMessage, buildWhatsAppUrl, downloadInvoicePdf } from '@/lib/invoice-share';
@@ -22,6 +24,7 @@ const WALK_IN_CUSTOMER_NAME = 'Walk-in Customer';
 
 export default function NewInvoice() {
   const { toast } = useToast();
+  const router = useRouter();
   const [customer, setCustomer] = useState<Partial<Customer>>({ name: '', mobile: '', address: '' });
   const [isWalkInCustomer, setIsWalkInCustomer] = useState(false);
   const [isExistingCustomer, setIsExistingCustomer] = useState(false);
@@ -353,213 +356,202 @@ export default function NewInvoice() {
     window.open(buildWhatsAppUrl(successInvoice.customerMobile, message), '_blank');
   };
 
+  const startNewInvoice = () => {
+    setSuccessInvoice(null);
+    setCustomer({ name: '', mobile: '', address: '' });
+    setIsWalkInCustomer(false);
+    setIsExistingCustomer(false);
+    setCustomerSearchTerm('');
+    setItems([]);
+    setApplyVoucher(false);
+  };
+
+  const changeQuantity = (item: InvoiceItem, delta: number) => {
+    const quantity = Math.max(1, item.quantity + delta);
+    if (delta > 0) {
+      const product = products.find((candidate) => candidate.id === item.productId);
+      if (!product || item.quantity >= product.stockQuantity) {
+        toast({ variant: 'destructive', title: 'Insufficient stock', description: `Only ${product?.stockQuantity ?? 0} unit(s) of ${item.productName} are available.` });
+        return;
+      }
+    }
+    setItems(items.map(i => i.productId === item.productId ? { ...i, quantity, total: quantity * i.price - i.discount } : i));
+  };
+
+  const changeDiscount = (item: InvoiceItem, rawValue: string) => {
+    const val = rawValue === '' ? 0 : Number(rawValue);
+    const maxDiscount = item.price * item.quantity;
+    if (!Number.isFinite(val) || val < 0 || val > maxDiscount) {
+      toast({ variant: 'destructive', title: 'Invalid discount', description: `Discount must be between 0 and ${formatCurrency(maxDiscount)}.` });
+      return;
+    }
+    setItems(items.map(i => i.productId === item.productId ? { ...i, discount: val, total: i.quantity * i.price - val } : i));
+  };
+
   if (successInvoice) {
     return (
-      <Shell>
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="bg-green-50 border border-green-200 rounded-xl p-8 text-center space-y-4">
-            <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto">
-              <Save className="h-8 w-8" />
-            </div>
-            <h1 className="text-3xl font-headline font-bold text-primary">Invoice Generated</h1>
-            <p className="text-muted-foreground">Order Ref: <span className="font-bold text-primary">{successInvoice.invoiceNumber}</span></p>
+      <Shell title="Invoice ready">
+        <div className="mx-auto max-w-lg space-y-4">
+          <section className="rounded-3xl bg-hero px-5 py-8 text-center text-hero-foreground">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gold text-[#1d0713]">
+              <Check className="h-8 w-8" strokeWidth={3} />
+            </span>
+            <p className="mt-5 text-4xl font-bold tabular-nums tracking-tight">{formatCurrency(successInvoice.grandTotal)}</p>
+            <p className="mt-2 font-semibold">{successInvoice.customerName}</p>
+            <p className="text-sm text-hero-foreground/80">
+              {successInvoice.invoiceNumber}, {successInvoice.items.length} {successInvoice.items.length === 1 ? 'item' : 'items'}, {formatDate(successInvoice.date)}
+            </p>
+          </section>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
-              <div className="p-4 bg-white rounded-lg shadow-sm text-left">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold">Customer</p>
-                <p className="font-bold truncate">{successInvoice.customerName}</p>
-              </div>
-              <div className="p-4 bg-white rounded-lg shadow-sm text-left">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold">Amount</p>
-                <p className="font-bold text-secondary">{formatCurrency(successInvoice.grandTotal)}</p>
-              </div>
-              <div className="p-4 bg-white rounded-lg shadow-sm text-left">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold">Items</p>
-                <p className="font-bold">{successInvoice.items.length}</p>
-              </div>
-              <div className="p-4 bg-white rounded-lg shadow-sm text-left">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold">Date</p>
-                <p className="font-bold">{successInvoice.date}</p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border bg-white/80 p-4 text-left">
-              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Public PDF</p>
-              <p className="mt-1 text-sm">
-                {successInvoice.pdfUrl || 'Generating public PDF link...'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-4 justify-center mt-8">
-              <Button onClick={downloadPDF} size="lg" className="bg-primary shadow-lg" disabled={!successInvoice}>
-                <Download className="h-4 w-4 mr-2" /> Download PDF
-              </Button>
-              <Button
-                onClick={handleShare}
-                size="lg"
-                className="bg-[#25D366] hover:bg-[#25D366]/90 shadow-lg text-white"
-                disabled={pdfUploadStatus !== 'uploaded' || !successInvoice.pdfUrl}
-              >
-                <Share2 className="h-4 w-4 mr-2" /> Share to WhatsApp
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => {
-                  setSuccessInvoice(null);
-                  setCustomer({ name: '', mobile: '', address: '' });
-                  setIsWalkInCustomer(false);
-                  setIsExistingCustomer(false);
-                  setCustomerSearchTerm('');
-                  setItems([]);
-                  setApplyVoucher(false);
-                }}
-              >Create New Invoice</Button>
-            </div>
+          <div className="grid gap-2.5">
+            <Button
+              onClick={handleShare}
+              size="lg"
+              className="bg-whatsapp text-white hover:bg-whatsapp/90"
+              disabled={pdfUploadStatus !== 'uploaded' || !successInvoice.pdfUrl}
+            >
+              <MessageCircle className="!size-5" /> Share on WhatsApp
+            </Button>
+            <Button onClick={downloadPDF} size="lg" variant="outline">
+              <Download className="!size-5" /> Download PDF
+            </Button>
+            <Button onClick={startNewInvoice} size="lg" variant="ghost">
+              <Plus className="!size-5" /> Create new invoice
+            </Button>
           </div>
 
+          <Card className="p-4">
+            <p className="text-sm font-semibold">Public PDF link</p>
+            <p className="mt-1 select-all break-all text-sm text-muted-foreground">
+              {successInvoice.pdfUrl || 'Generating public PDF link...'}
+            </p>
+          </Card>
         </div>
       </Shell>
     );
   }
 
+  const unitCount = items.reduce((count, item) => count + item.quantity, 0);
+  const productQuery = deferredSearchTerm.trim().toLowerCase();
+  const productMatches = productQuery ? products.filter((p) => p.name.toLowerCase().includes(productQuery)) : [];
+  const registeredMatches = Array.from(
+    new Map([...searchMatches, ...customerMatches].map((item) => [item.id, item])).values(),
+  ).slice(0, 4);
+  const hasCustomerDetails = isWalkInCustomer || customer.name || customer.mobile;
+
   return (
-    <Shell>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-20">
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-md">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="font-headline">Product Selection</CardTitle>
-              <Badge variant="secondary" className="bg-secondary/10 text-secondary">Rapid Billing</Badge>
-            </CardHeader>
-            <CardContent>
-              <div className="relative mb-6">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search products..."
-                  className="pl-10 h-12"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-                {deferredSearchTerm && (
-                  <div className="absolute z-10 w-full mt-2 bg-white border rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                    {isLoadingData ? <p className="p-4 text-sm text-muted-foreground">Loading products…</p> : products.filter(p => p.name.toLowerCase().includes(deferredSearchTerm.toLowerCase())).map(p => (
-                      <div
-                        key={p.id}
-                        className="p-3 hover:bg-slate-50 cursor-pointer flex justify-between items-center border-b"
-                        onClick={() => addItem(p)}
-                      >
-                        <div>
-                          <p className="font-bold">{p.name}</p>
-                          <p className="text-xs text-muted-foreground">{p.category} • {formatCurrency(p.sellingPrice)}</p>
-                        </div>
-                        <Badge>{p.stockQuantity} in stock</Badge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                {items.length === 0 ? (
-                  <div className="py-12 text-center text-muted-foreground bg-slate-50 rounded-xl border-2 border-dashed">
-                    <ShoppingCart className="mx-auto h-12 w-12 opacity-20 mb-2" />
-                    <p>No products added yet.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left border-b">
-                          <th className="pb-2 font-bold uppercase text-[10px] tracking-widest">Product</th>
-                          <th className="pb-2 text-center font-bold uppercase text-[10px] tracking-widest">Qty</th>
-                          <th className="pb-2 text-right font-bold uppercase text-[10px] tracking-widest">Price</th>
-                          <th className="pb-2 text-right font-bold uppercase text-[10px] tracking-widest">Disc</th>
-                          <th className="pb-2 text-right font-bold uppercase text-[10px] tracking-widest">Total</th>
-                          <th className="pb-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item) => (
-                          <tr key={item.productId} className="border-b last:border-0">
-                            <td className="py-4">
-                              <p className="font-bold">{item.productName}</p>
-                            </td>
-                            <td className="py-4 text-center">
-                              <div className="flex items-center justify-center gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={() => setItems(items.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, i.quantity - 1), total: Math.max(1, i.quantity - 1) * i.price - i.discount } : i))}
-                                >-</Button>
-                                <span className="w-4 text-center">{item.quantity}</span>
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={() => {
-                                    const product = products.find((candidate) => candidate.id === item.productId);
-                                    if (!product || item.quantity >= product.stockQuantity) {
-                                      toast({ variant: 'destructive', title: 'Insufficient stock', description: `Only ${product?.stockQuantity ?? 0} unit(s) of ${item.productName} are available.` });
-                                      return;
-                                    }
-                                    setItems(items.map(i => i.productId === item.productId ? { ...i, quantity: i.quantity + 1, total: (i.quantity + 1) * i.price - i.discount } : i));
-                                  }}
-                                >+</Button>
-                              </div>
-                            </td>
-                            <td className="py-4 text-right">{formatCurrency(item.price)}</td>
-                            <td className="py-4 text-right">
-                              <Input
-                                type="number"
-                                className="w-16 h-8 text-right p-1 ml-auto"
-                                value={item.discount}
-                                onChange={(e) => {
-                                  const rawValue = e.target.value;
-                                  const val = rawValue === '' ? 0 : Number(rawValue);
-                                  const maxDiscount = item.price * item.quantity;
-                                  if (!Number.isFinite(val) || val < 0 || val > maxDiscount) {
-                                    toast({ variant: 'destructive', title: 'Invalid discount', description: `Discount must be between 0 and ${formatCurrency(maxDiscount)}.` });
-                                    return;
-                                  }
-                                  setItems(items.map(i => i.productId === item.productId ? { ...i, discount: val, total: i.quantity * i.price - val } : i));
-                                }}
-                              />
-                            </td>
-                            <td className="py-4 text-right font-bold">{formatCurrency(item.total)}</td>
-                            <td className="py-4 text-right">
-                              <Button variant="ghost" size="icon" className="text-destructive h-8 w-8" onClick={() => removeItem(item.productId)}>
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+    <Shell
+      title="New bill"
+      subtitle="Add products, choose the customer, then generate the invoice."
+      onBack={() => router.push('/')}
+      bottomBar={
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-8">
+          <div className="min-w-0 flex-1" aria-live="polite">
+            <p className="text-sm text-muted-foreground">{unitCount} {unitCount === 1 ? 'item' : 'items'}</p>
+            <p className="truncate text-2xl font-bold tabular-nums leading-tight">{formatCurrency(grandTotal)}</p>
+          </div>
+          <Button size="lg" onClick={handleGenerateInvoice} disabled={isGenerating}>
+            {isGenerating ? 'Processing…' : 'Generate invoice'}
+          </Button>
         </div>
+      }
+    >
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-6">
+        <section aria-labelledby="products-heading" className="space-y-3">
+          <h2 id="products-heading" className="px-1 text-lg font-semibold">Products</h2>
+          <div className="relative z-10">
+            <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Search products to add" />
+            {productQuery && (
+              <div className="absolute mt-2 max-h-72 w-full overflow-y-auto overscroll-contain rounded-2xl border bg-popover shadow-xl">
+                {isLoadingData ? <p className="p-4 text-muted-foreground">Loading products…</p> : productMatches.length === 0 ? (
+                  <p className="p-4 text-muted-foreground">No products match “{searchTerm.trim()}”.</p>
+                ) : productMatches.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="flex min-h-16 w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-left last:border-0 hover:bg-muted/50 active:bg-muted"
+                    onClick={() => addItem(p)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{p.name}</span>
+                      <span className={cn('block text-sm', p.stockQuantity === 0 ? 'text-destructive' : 'text-muted-foreground')}>
+                        {p.category}, {p.stockQuantity === 0 ? 'out of stock' : `${p.stockQuantity} in stock`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums">{formatCurrency(p.sellingPrice)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
-        <div className="space-y-6">
-          <Card className="border-none shadow-md">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="font-headline flex items-center gap-2">
-                <User className="h-5 w-5" /> Customer Info
-              </CardTitle>
-              {isWalkInCustomer || customer.name || customer.mobile ? (
-                <div className="flex items-center gap-2">
-                  <Badge variant={isExistingCustomer ? 'secondary' : 'outline'} className={isExistingCustomer ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}>
-                    {isExistingCustomer ? <UserCheck className="h-3 w-3 mr-1" /> : <UserPlus className="h-3 w-3 mr-1" />}
-                    {isWalkInCustomer ? 'Walk-in' : isExistingCustomer ? 'Registered' : 'New Customer'}
-                  </Badge>
+          <Card className="overflow-hidden">
+            {items.length === 0 ? (
+              <EmptyState icon={ShoppingBag} title="No products added" hint="Search above and tap a product to add it to this bill." />
+            ) : (
+              <ul className="divide-y">
+                {items.map((item) => (
+                  <li key={item.productId} className="space-y-3 p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold">{item.productName}</p>
+                        <p className="text-sm tabular-nums text-muted-foreground">{formatCurrency(item.price)} each</p>
+                      </div>
+                      <p className="shrink-0 text-lg font-bold tabular-nums">{formatCurrency(item.total)}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center rounded-xl bg-muted" role="group" aria-label={`Quantity of ${item.productName}`}>
+                        <Button variant="ghost" size="icon" onClick={() => changeQuantity(item, -1)} disabled={item.quantity <= 1} aria-label="Decrease quantity">
+                          <Minus />
+                        </Button>
+                        <span className="w-7 text-center font-bold tabular-nums" aria-live="polite">{item.quantity}</span>
+                        <Button variant="ghost" size="icon" onClick={() => changeQuantity(item, 1)} aria-label="Increase quantity">
+                          <Plus />
+                        </Button>
+                      </div>
+                      <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+                        Discount
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          className="h-11 w-[4.5rem] text-right tabular-nums text-foreground"
+                          value={item.discount || ''}
+                          placeholder="0"
+                          onChange={(e) => changeDiscount(item, e.target.value)}
+                        />
+                      </label>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-mr-2 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeItem(item.productId)}
+                        aria-label={`Remove ${item.productName}`}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+
+        <div className="space-y-5">
+          <section aria-labelledby="customer-heading" className="space-y-3">
+            <div className="flex min-h-7 items-center gap-2 pl-1">
+              <h2 id="customer-heading" className="flex-1 text-lg font-semibold">Customer</h2>
+              {hasCustomerDetails ? (
+                <>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-success">
+                    {isExistingCustomer ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                    {isWalkInCustomer ? 'Walk-in' : isExistingCustomer ? 'Registered' : 'New customer'}
+                  </span>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                    className="-my-2 text-muted-foreground"
                     onClick={() => {
                       setIsWalkInCustomer(false);
                       setCustomer({ name: '', mobile: '', address: '' });
@@ -569,16 +561,20 @@ export default function NewInvoice() {
                   >
                     Clear
                   </Button>
-                </div>
+                </>
               ) : null}
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <label className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 cursor-pointer">
-                <Checkbox
+            </div>
+
+            <Card className="space-y-4 p-4">
+              <label htmlFor="walk-in-customer" className="flex cursor-pointer items-center justify-between gap-4">
+                <span>
+                  <span className="block font-semibold">Walk-in customer</span>
+                  <span className="block text-sm text-muted-foreground">Bill without a name or number. Still counted in reports.</span>
+                </span>
+                <Switch
                   id="walk-in-customer"
                   checked={isWalkInCustomer}
-                  onCheckedChange={(checked) => {
-                    const enabled = checked === true;
+                  onCheckedChange={(enabled) => {
                     setIsWalkInCustomer(enabled);
                     if (enabled) {
                       setCustomer({ name: '', mobile: '', address: '' });
@@ -586,104 +582,75 @@ export default function NewInvoice() {
                       setCustomerSearchTerm('');
                     }
                   }}
-                  className="mt-0.5"
                 />
-                <span>
-                  <span className="block text-sm font-semibold text-amber-900">Walk-in customer</span>
-                  <span className="block text-xs text-amber-800">No name or mobile number. This sale will still be included in reports.</span>
-                </span>
               </label>
 
-              {!isWalkInCustomer && <>
-                {/* Search Customer Bar */}
-                <div className="space-y-2">
-                  <Label htmlFor="customer-search" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Search Registered Customer</Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="customer-search"
-                      placeholder="Search by name or mobile number..."
-                      className="pl-10 h-11"
-                      value={customerSearchTerm}
-                      onChange={(e) => setCustomerSearchTerm(e.target.value)}
-                    />
-                  </div>
-                </div>
+              {!isWalkInCustomer && (
+                <div className="space-y-4 border-t pt-4">
+                  <SearchField value={customerSearchTerm} onChange={setCustomerSearchTerm} placeholder="Find registered customer" />
 
-                {/* Already registered result on top */}
-                {!isExistingCustomer && (searchMatches.length > 0 || customerMatches.length > 0) && (
-                  <div className="rounded-xl border border-secondary/20 bg-secondary/5 p-4 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                      <UserCheck className="h-4 w-4 text-secondary" />
-                      Already registered, please select
-                    </div>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {Array.from(new Map([...searchMatches, ...customerMatches].map(item => [item.id, item])).values())
-                        .slice(0, 4)
-                        .map((item) => (
+                  {!isExistingCustomer && registeredMatches.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-sm font-semibold">Already registered, tap to select</p>
+                      <div className="overflow-hidden rounded-xl border">
+                        {registeredMatches.map((item) => (
                           <button
                             key={item.id}
                             type="button"
-                            className="w-full rounded-lg border bg-white px-3 py-2 text-left transition-colors hover:border-secondary hover:bg-secondary/5 flex items-center justify-between gap-3 shadow-sm"
+                            className="flex min-h-14 w-full items-center justify-between gap-3 border-b px-3.5 py-2 text-left last:border-0 hover:bg-muted/50 active:bg-muted"
                             onClick={() => {
                               handleSelectCustomer(item);
                               setCustomerSearchTerm('');
                             }}
                           >
-                            <div className="min-w-0">
-                              <p className="font-semibold text-sm text-primary truncate">{item.name}</p>
-                              <p className="text-xs text-muted-foreground">{item.mobile}</p>
-                            </div>
-                            <Badge variant="secondary" className="bg-secondary/15 text-secondary hover:bg-secondary/20 border-none text-[10px]">Select</Badge>
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold">{item.name}</span>
+                              <span className="block text-sm tabular-nums text-muted-foreground">{item.mobile}</span>
+                            </span>
+                            <span className="text-sm font-semibold text-secondary">Select</span>
                           </button>
                         ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <div className="border-t border-slate-100 my-4 pt-4 space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="mobile">Mobile Number</Label>
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="mobile"
-                        placeholder="10 digit mobile..."
-                        className="pl-10"
-                        inputMode="numeric"
-                        maxLength={10}
-                        value={customer.mobile || ''}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setCustomer({
-                            ...customer,
-                            mobile: val,
-                          });
+                    <Label htmlFor="mobile">Mobile number</Label>
+                    <Input
+                      id="mobile"
+                      type="tel"
+                      placeholder="10 digits"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={customer.mobile || ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setCustomer({ ...customer, mobile: val });
 
-                          // Auto-link if exact mobile match is typed
-                          if (val.length === 10) {
-                            const exactMatch = customers.find(c => c.mobile.replace(/\D/g, '') === val);
-                            if (exactMatch) {
-                              setCustomer(exactMatch);
-                              setIsExistingCustomer(true);
-                              toast({
-                                title: 'Registered customer loaded',
-                                description: `${exactMatch.name} has been auto-filled.`,
-                              });
-                              return;
-                            }
+                        // Auto-link if exact mobile match is typed
+                        if (val.length === 10) {
+                          const exactMatch = customers.find(c => c.mobile.replace(/\D/g, '') === val);
+                          if (exactMatch) {
+                            setCustomer(exactMatch);
+                            setIsExistingCustomer(true);
+                            toast({
+                              title: 'Registered customer loaded',
+                              description: `${exactMatch.name} has been auto-filled.`,
+                            });
+                            return;
                           }
-                          setIsExistingCustomer(false);
-                        }}
-                      />
-                    </div>
+                        }
+                        setIsExistingCustomer(false);
+                      }}
+                    />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="name">Customer Name</Label>
+                    <Label htmlFor="name">Customer name</Label>
                     <Input
                       id="name"
-                      placeholder="Full Name"
+                      placeholder="Full name"
+                      autoCapitalize="words"
                       value={customer.name || ''}
                       onChange={(e) => {
                         setCustomer({ ...customer, name: e.target.value });
@@ -693,10 +660,11 @@ export default function NewInvoice() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="address">Address (Optional)</Label>
+                    <Label htmlFor="address">Address (optional)</Label>
                     <Input
                       id="address"
-                      placeholder="City/Area"
+                      placeholder="City or area"
+                      autoCapitalize="words"
                       value={customer.address || ''}
                       onChange={(e) => {
                         setCustomer({ ...customer, address: e.target.value });
@@ -704,74 +672,65 @@ export default function NewInvoice() {
                       }}
                     />
                   </div>
-                </div>
-              </>}
 
-              {/* Save as New Customer button (only show when name and 10-digit mobile are entered, not already registered, and no matching customer exists) */}
-              {!isWalkInCustomer && !isExistingCustomer && customer.name?.trim() && customer.mobile?.replace(/\D/g, '').length === 10 && customerMatches.length === 0 && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3 mt-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-blue-700">
-                    <UserPlus className="h-4 w-4" />
-                    New customer details entered.
-                  </div>
-                  <Button variant="outline" className="w-full border-blue-200 hover:bg-blue-50 text-blue-700 hover:text-blue-800" onClick={handleAddAsNewCustomer} disabled={isAddingCustomer}>
-                    {isAddingCustomer ? 'Adding customer…' : 'Add as New Customer'}
-                  </Button>
+                  {/* Offered only when the details are complete and match nobody already registered */}
+                  {!isExistingCustomer && customer.name?.trim() && customer.mobile?.replace(/\D/g, '').length === 10 && customerMatches.length === 0 && (
+                    <Button variant="outline" className="w-full" onClick={handleAddAsNewCustomer} disabled={isAddingCustomer}>
+                      <UserPlus /> {isAddingCustomer ? 'Adding customer…' : 'Add as new customer'}
+                    </Button>
+                  )}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </Card>
+          </section>
 
-          <Card className="border-none shadow-lg bg-primary text-white">
-            <CardHeader>
-              <CardTitle className="font-headline text-white">Payment Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-2 border-b border-white/20 pb-4">
-                <div className="flex justify-between">
-                  <span className="text-white/70">Subtotal</span>
-                  <span className="font-bold">{formatCurrency(subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-white/70">Item Discount</span>
-                  <span className="font-bold text-green-400">-{formatCurrency(itemDiscount)}</span>
-                </div>
-                {voucherDiscount > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-white/70">Voucher Discount</span>
-                    <span className="font-bold text-green-400">-{formatCurrency(voucherDiscount)}</span>
-                  </div>
-                )}
+          <section aria-labelledby="summary-heading" className="rounded-3xl bg-hero p-5 text-hero-foreground">
+            <h2 id="summary-heading" className="text-lg font-semibold">Payment summary</h2>
+            <dl className="mt-4 space-y-2.5 tabular-nums">
+              <div className="flex justify-between">
+                <dt className="text-hero-foreground/80">Subtotal</dt>
+                <dd className="font-semibold">{formatCurrency(subtotal)}</dd>
               </div>
-              {voucherAvailable && (
-                <label className="flex items-start gap-3 rounded-xl border border-white/25 bg-white/10 p-3 cursor-pointer">
-                  <Checkbox
-                    id="voucher-discount"
-                    checked={applyVoucher}
-                    onCheckedChange={(checked) => setApplyVoucher(checked === true)}
-                    className="mt-0.5 border-white data-[state=checked]:bg-white data-[state=checked]:text-primary"
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold">Apply Voucher Discount ({formatCurrency(VOUCHER_AMOUNT)} off)</span>
-                    <span className="block text-xs text-white/70">
-                      Valid till {new Date(`${VOUCHER_END_DATE}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </span>
+              <div className="flex justify-between">
+                <dt className="text-hero-foreground/80">Item discount</dt>
+                <dd className="font-semibold">-{formatCurrency(itemDiscount)}</dd>
+              </div>
+              {voucherDiscount > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-hero-foreground/80">Voucher discount</dt>
+                  <dd className="font-semibold">-{formatCurrency(voucherDiscount)}</dd>
+                </div>
+              )}
+            </dl>
+            {voucherAvailable && (
+              <label htmlFor="voucher-discount" className="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-2xl bg-white/10 p-4">
+                <span>
+                  <span className="block font-semibold">Apply {formatCurrency(VOUCHER_AMOUNT)} voucher</span>
+                  <span className="block text-sm text-hero-foreground/80">
+                    Valid till {new Date(`${VOUCHER_END_DATE}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
-                </label>
-              )}
-              <div className="flex justify-between items-center py-2">
-                <span className="text-xl font-bold">Total Amount</span>
-                <span className="text-3xl font-bold text-secondary">{formatCurrency(grandTotal)}</span>
-              </div>
-              <Button
-                className="w-full bg-secondary hover:bg-secondary/90 h-14 text-lg shadow-xl text-white"
-                onClick={handleGenerateInvoice}
-                disabled={isGenerating}
-              >
-                {isGenerating ? "Processing..." : "Generate Invoice"}
-              </Button>
-            </CardContent>
-          </Card>
+                </span>
+                <Switch
+                  id="voucher-discount"
+                  checked={applyVoucher}
+                  onCheckedChange={setApplyVoucher}
+                  className="data-[state=checked]:bg-gold data-[state=unchecked]:bg-white/30"
+                />
+              </label>
+            )}
+            <div className="mt-4 flex items-baseline justify-between border-t border-white/20 pt-4">
+              <span className="font-semibold">Total</span>
+              <span className="text-3xl font-bold tabular-nums">{formatCurrency(grandTotal)}</span>
+            </div>
+            <Button
+              size="lg"
+              className="mt-5 hidden w-full bg-gold text-[#1d0713] hover:bg-gold/90 xl:inline-flex"
+              onClick={handleGenerateInvoice}
+              disabled={isGenerating}
+            >
+              {isGenerating ? 'Processing…' : 'Generate invoice'}
+            </Button>
+          </section>
         </div>
       </div>
     </Shell>

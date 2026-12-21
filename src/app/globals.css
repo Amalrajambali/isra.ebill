@@ -19,12 +19,18 @@
     --muted-foreground: 25 10% 43%;
     --accent: 35 39% 58%;
     --accent-foreground: 24 18% 18%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 68% 45%;
     --destructive-foreground: 210 40% 98%;
     --border: 34 20% 85%;
     --input: 34 20% 83%;
     --ring: 343 34% 38%;
-    --radius: 0.9rem;
+    --radius: 0.75rem;
+    --success: 152 62% 26%;
+    --warning: 28 85% 34%;
+    --whatsapp: 152 78% 27%;
+    --gold: 41 74% 63%;
+    --hero: 330 48% 13%;
+    --hero-foreground: 38 40% 96%;
   }
 
   .dark {
@@ -54,13 +60,85 @@
   * {
     @apply border-border;
   }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     @apply bg-background text-foreground font-body;
+    overscroll-behavior-y: none;
   }
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-headline tracking-tight text-primary;
+  h1 {
+    @apply font-headline lining-nums tracking-tight text-primary;
+  }
+  a, button, label, summary, [role='button'] {
+    touch-action: manipulation;
+  }
+  nav, button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    display: none;
   }
 }
+
+@layer components {
+  /* Dialogs slide up from the bottom edge on phones, scale in on larger screens. */
+  .app-sheet[data-state='open'] { animation: sheet-in 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .app-sheet[data-state='closed'] { animation: sheet-out 200ms ease-in forwards; }
+
+  .app-sheet::before {
+    content: '';
+    position: absolute;
+    top: 0.625rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: hsl(var(--border));
+    transform: translateX(-50%);
+  }
+
+  @media (min-width: 640px) {
+    .app-sheet[data-state='open'] { animation-name: dialog-in; animation-duration: 180ms; }
+    .app-sheet[data-state='closed'] { animation-name: dialog-out; animation-duration: 120ms; }
+    .app-sheet::before { display: none; }
+  }
+
+  .page-enter { animation: page-in 220ms ease-out; }
+
+  /* Horizontally scrolling filter chips that bleed to the screen edge. */
+  .chip-row {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+  .chip-row::-webkit-scrollbar { display: none; }
+
+  /* The logo is an alpha mask, so it takes whichever theme colour is active. */
+  .brand-mark {
+    display: block;
+    aspect-ratio: 2 / 1;
+    background: currentColor;
+    -webkit-mask: url('/isra-mark.png') center / contain no-repeat;
+    mask: url('/isra-mark.png') center / contain no-repeat;
+  }
+}
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.96); } }
+/* Opacity only: a transform here would break sticky and fixed children. */
+@keyframes page-in { from { opacity: 0; } }
 
 /* Festive red theme (Christmas / New Year) - enabled by a date check in layout.tsx */
 /* Kept outside @layer so Tailwind never purges it (class is added at runtime). */
@@ -71,9 +149,9 @@ html.theme-festive {
   --card-foreground: 0 25% 22%;
   --popover: 0 0% 100%;
   --popover-foreground: 0 25% 22%;
-  --primary: 0 72% 54%;
+  --primary: 0 68% 44%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 354 82% 64%;
+  --secondary: 352 66% 50%;
   --secondary-foreground: 0 0% 100%;
   --muted: 0 70% 95%;
   --muted-foreground: 0 15% 45%;
@@ -81,7 +159,9 @@ html.theme-festive {
   --accent-foreground: 0 25% 22%;
   --border: 0 60% 90%;
   --input: 0 55% 87%;
-  --ring: 0 72% 60%;
+  --ring: 0 72% 50%;
+  --hero: 354 68% 32%;
+  --hero-foreground: 0 0% 100%;
 }
 
 /* Snowfall overlay (rendered only in the festive period by <Snowfall />) */
@@ -113,4 +193,8 @@ html.theme-festive {
 
 @media (prefers-reduced-motion: reduce) {
   .snowfall { display: none; }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

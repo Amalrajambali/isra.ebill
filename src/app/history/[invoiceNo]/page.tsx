@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { EmptyState, RowSkeletons } from '@/components/list-parts';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Calendar, Download, MessageSquare, Phone, User, Package } from 'lucide-react';
+import { ArrowLeft, Check, Download, MessageCircle, ReceiptText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { buildShareMessage, buildWhatsAppUrl, downloadInvoicePdf } from '@/lib/invoice-share';
@@ -61,94 +61,76 @@ export default function InvoiceDetailsPage() {
   };
 
   return (
-    <Shell>
-      <div className="max-w-5xl mx-auto space-y-6 pb-10">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h1 className="text-3xl font-headline font-bold">Invoice Details</h1>
-            <p className="text-muted-foreground">View the invoice summary without opening the PDF.</p>
-          </div>
-        </div>
-
-        <Card className="border-none shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
-            <div>
-              <CardTitle className="font-headline">{loading ? 'Loading...' : invoice?.invoiceNumber || 'Invoice not found'}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {invoice ? `Created on ${formatDate(invoice.date)}` : 'The invoice could not be loaded.'}
-              </p>
-            </div>
-            {invoice ? <Badge className="bg-green-100 text-green-700 border-none">PAID</Badge> : null}
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="py-16 text-center text-muted-foreground">Loading invoice details...</div>
-            ) : !invoice ? (
-              <div className="py-16 text-center text-muted-foreground">Invoice not found.</div>
-            ) : (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Customer</p>
-                    <p className="font-semibold text-lg flex items-center gap-2 mt-1"><User className="h-4 w-4" />{invoice.customerName}</p>
-                  </div>
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Mobile</p>
-                    <p className="font-semibold text-lg flex items-center gap-2 mt-1"><Phone className="h-4 w-4" />{invoice.customerMobile}</p>
-                  </div>
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Total</p>
-                    <p className="font-semibold text-lg text-secondary mt-1">{formatCurrency(invoice.grandTotal)}</p>
-                  </div>
+    <Shell
+      title={invoice?.invoiceNumber || 'Invoice'}
+      subtitle={invoice ? `Created on ${formatDate(invoice.date)}` : undefined}
+      onBack={() => router.back()}
+      action={
+        <Button variant="outline" className="hidden lg:inline-flex" onClick={() => router.back()}>
+          <ArrowLeft /> Back
+        </Button>
+      }
+    >
+      <div className="mx-auto max-w-2xl space-y-4 lg:mx-0">
+        {loading ? (
+          <Card><RowSkeletons /></Card>
+        ) : !invoice ? (
+          <Card><EmptyState icon={ReceiptText} title="Invoice not found" hint="It may have been deleted, or you may be offline." /></Card>
+        ) : (
+          <>
+            <section className="rounded-3xl bg-hero p-5 text-hero-foreground sm:p-7">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-semibold">{invoice.customerName || 'Walk-in Customer'}</p>
+                  <p className="text-hero-foreground/80">{invoice.customerMobile || 'No mobile number'}</p>
                 </div>
-
-                <div className="rounded-xl border bg-white p-4">
-                  <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-muted-foreground">
-                    <Package className="h-4 w-4" /> Items
-                  </div>
-                  <div className="space-y-3">
-                    {invoice.items.map((item) => (
-                      <div key={`${item.productId}-${item.productName}`} className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 p-3">
-                        <div>
-                          <p className="font-semibold">{item.productName}</p>
-                          <p className="text-xs text-muted-foreground">Qty {item.quantity} • {formatCurrency(item.price)}</p>
-                        </div>
-                        <p className="font-bold">{formatCurrency(item.total)}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Subtotal</p>
-                    <p className="font-semibold mt-1">{formatCurrency(invoice.subtotal)}</p>
-                  </div>
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Discount</p>
-                    <p className="font-semibold mt-1 text-green-700">-{formatCurrency(invoice.totalDiscount)}</p>
-                  </div>
-                  <div className="rounded-xl border bg-slate-50 p-4">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Date</p>
-                    <p className="font-semibold mt-1 flex items-center gap-2"><Calendar className="h-4 w-4" />{formatDate(invoice.date)}</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-3">
-                  <Button onClick={handleDownload} className="bg-primary">
-                    <Download className="mr-2 h-4 w-4" /> Download PDF
-                  </Button>
-                  <Button onClick={handleShare} className="bg-[#25D366] hover:bg-[#25D366]/90 text-white">
-                    <MessageSquare className="mr-2 h-4 w-4" /> Share to WhatsApp
-                  </Button>
-                </div>
+                <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
+                  <Check className="h-4 w-4" /> Paid
+                </span>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <p className="mt-6 text-4xl font-bold tabular-nums tracking-tight">{formatCurrency(invoice.grandTotal)}</p>
+              <p className="mt-1 text-sm text-hero-foreground/80">{formatDate(invoice.date)}</p>
+            </section>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button size="lg" onClick={handleShare} className="bg-whatsapp px-3 text-white hover:bg-whatsapp/90">
+                <MessageCircle className="!size-5" /> WhatsApp
+              </Button>
+              <Button size="lg" variant="outline" onClick={handleDownload} className="px-3">
+                <Download className="!size-5" /> PDF
+              </Button>
+            </div>
+
+            <Card className="overflow-hidden">
+              <h2 className="border-b px-4 py-3 font-semibold">Items</h2>
+              <ul className="divide-y">
+                {invoice.items.map((item) => (
+                  <li key={`${item.productId}-${item.productName}`} className="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{item.productName}</p>
+                      <p className="text-sm tabular-nums text-muted-foreground">{item.quantity} × {formatCurrency(item.price)}</p>
+                    </div>
+                    <p className="shrink-0 font-bold tabular-nums">{formatCurrency(item.total)}</p>
+                  </li>
+                ))}
+              </ul>
+              <dl className="space-y-2 border-t bg-muted/40 px-4 py-4 tabular-nums">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Subtotal</dt>
+                  <dd className="font-medium">{formatCurrency(invoice.subtotal)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Discount</dt>
+                  <dd className="font-medium text-success">-{formatCurrency(invoice.totalDiscount)}</dd>
+                </div>
+                <div className="flex justify-between text-lg font-bold">
+                  <dt>Total</dt>
+                  <dd>{formatCurrency(invoice.grandTotal)}</dd>
+                </div>
+              </dl>
+            </Card>
+          </>
+        )}
       </div>
     </Shell>
   );

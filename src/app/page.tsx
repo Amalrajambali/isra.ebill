@@ -3,10 +3,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { Shell } from '@/components/layout/Shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Users, Package, IndianRupee, AlertCircle, ShoppingBag } from 'lucide-react';
-import { formatCurrency } from '@/lib/formatters';
+import { Card } from '@/components/ui/card';
+import { InstallCard } from '@/components/install-card';
+import { EmptyState, RowSkeletons } from '@/components/list-parts';
+import { ChevronRight, Package, ReceiptText } from 'lucide-react';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { loadProducts } from '@/lib/product-store';
@@ -47,123 +48,102 @@ export default function Dashboard() {
   const recentSales = invoices.slice(0, 6);
   const lowStockItems = products.filter((p) => p.stockQuantity < 10).slice(0, 6);
 
+  const unitsInStock = products.reduce((total, product) => total + product.stockQuantity, 0);
+
   return (
-    <Shell>
-      <div className="space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-headline font-bold">Store Overview</h1>
-            <p className="text-muted-foreground mt-1">Welcome back, ISRA Ethnics Manager.</p>
+    <Shell title="Store Overview" subtitle="Welcome back, ISRA Ethnics Manager." showBrand>
+      <div className="space-y-4 lg:space-y-6">
+        <InstallCard />
+
+        <Link href="/reports" className="block rounded-3xl bg-hero p-5 text-hero-foreground transition-transform active:scale-[0.99] sm:p-7">
+          <div className="flex items-center justify-between">
+            <p className="font-medium text-hero-foreground/80">Total revenue</p>
+            <ChevronRight className="h-5 w-5 text-hero-foreground/70" />
           </div>
-          <div className="flex gap-2">
-            <Link href="/billing">
-              <Button className="bg-secondary hover:bg-secondary/90 shadow-lg">
-                <ShoppingBag className="mr-2 h-4 w-4" />
-                New Invoice
-              </Button>
-            </Link>
+          <div className="mt-1 text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">
+            {isLoading ? <Skeleton className="my-1 h-9 w-44 bg-white/15" /> : formatCurrency(totalSales)}
           </div>
+          <p className="mt-4 text-sm font-semibold text-gold">See monthly revenue</p>
+        </Link>
+
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <StatLink href="/customers" label="Customers" value={totalCustomers} note="Registered" isLoading={isLoading} />
+          <StatLink href="/inventory" label="Products" value={totalProducts} note={`${unitsInStock} units`} isLoading={isLoading} />
+          <StatLink href="/inventory" label="Low stock" value={lowStockCount} note="Under 5 left" isLoading={isLoading} alert={lowStockCount > 0} />
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="border-none shadow-md bg-white">
-            <Link href="/reports" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
-              <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
-                <IndianRupee className="h-4 w-4 text-secondary" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-primary">{isLoading ? <Skeleton className="h-8 w-28" /> : formatCurrency(totalSales)}</div>
-                <p className="text-xs text-secondary mt-1">Open monthly revenue report</p>
-              </CardContent>
-            </Link>
-          </Card>
-          <Card className="border-none shadow-md bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Customers</CardTitle>
-              <Users className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{isLoading ? <Skeleton className="h-8 w-12" /> : totalCustomers}</div>
-              <p className="text-xs text-muted-foreground mt-1">Active shoppers</p>
-            </CardContent>
-          </Card>
-          <Card className="border-none shadow-md bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Products</CardTitle>
-              <Package className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{isLoading ? <Skeleton className="h-8 w-12" /> : totalProducts}</div>
-              <p className="text-xs text-muted-foreground mt-1">{products.reduce((total: number, product: Product) => total + product.stockQuantity, 0)} units in stock</p>
-            </CardContent>
-          </Card>
-          <Card className="border-none shadow-md bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Low Stock</CardTitle>
-              <AlertCircle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{isLoading ? <Skeleton className="h-8 w-12" /> : lowStockCount}</div>
-              <p className="text-xs text-destructive mt-1">Needs attention</p>
-            </CardContent>
-          </Card>
-        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+          <ListSection title="Recent sales" href="/history" linkLabel="View all">
+            {isLoading ? <RowSkeletons count={4} /> : recentSales.length === 0 ? (
+              <EmptyState icon={ReceiptText} title="No sales yet" hint="Bills you create will show up here." />
+            ) : recentSales.map((inv) => (
+              <Link
+                key={inv.id}
+                href={`/history/${encodeURIComponent(inv.invoiceNumber)}`}
+                className="flex min-h-16 items-center justify-between gap-3 border-b px-4 py-3 transition-colors last:border-0 hover:bg-muted/50 active:bg-muted"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{getCustomerLabel(inv)}</p>
+                  <p className="text-sm text-muted-foreground">{inv.invoiceNumber}, {formatDate(inv.date)}</p>
+                </div>
+                <p className="shrink-0 font-bold tabular-nums">{formatCurrency(inv.grandTotal)}</p>
+              </Link>
+            ))}
+          </ListSection>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <Card className="border-none shadow-md">
-            <CardHeader>
-              <CardTitle className="font-headline">Recent Sales</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="max-h-[18rem] space-y-4 overflow-y-auto pr-1">
-                {isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading sales…</p> : recentSales.map((inv) => (
-                  <div key={inv.id} className="flex items-center justify-between p-3 border-b last:border-0">
-                    <div>
-                      <p className="font-bold text-primary">{getCustomerLabel(inv)}</p>
-                      <p className="text-xs text-muted-foreground">{inv.invoiceNumber} • {inv.date}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-primary">{formatCurrency(inv.grandTotal)}</p>
-                      <span className="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Paid</span>
-                    </div>
-                  </div>
-                ))}
+          <ListSection title="Running low" href="/inventory" linkLabel="Manage">
+            {isLoading ? <RowSkeletons count={4} /> : lowStockItems.length === 0 ? (
+              <EmptyState icon={Package} title="Nothing running low" hint="Products with fewer than 10 units will show up here." />
+            ) : lowStockItems.map((p) => (
+              <div key={p.id} className="flex min-h-16 items-center justify-between gap-3 border-b px-4 py-3 last:border-0">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{p.name}</p>
+                  <p className="text-sm text-muted-foreground">{p.category}</p>
+                </div>
+                <p className={cn('shrink-0 font-bold tabular-nums', p.stockQuantity < 5 ? 'text-destructive' : 'text-warning')}>
+                  {p.stockQuantity} left
+                </p>
               </div>
-              <Button variant="ghost" className="w-full mt-4 text-secondary" asChild>
-                <Link href="/history">View All Activity</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-none shadow-md">
-            <CardHeader>
-              <CardTitle className="font-headline">Inventory Alerts</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="max-h-[18rem] space-y-4 overflow-y-auto pr-1">
-                {isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading inventory…</p> : lowStockItems.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between p-3 border-b last:border-0">
-                    <div>
-                      <p className="font-bold text-primary">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.category}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className={cn(
-                        "font-bold",
-                        p.stockQuantity < 5 ? "text-destructive" : "text-amber-500"
-                      )}>{p.stockQuantity} Left</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Button variant="ghost" className="w-full mt-4 text-secondary" asChild>
-                <Link href="/inventory">Manage Inventory</Link>
-              </Button>
-            </CardContent>
-          </Card>
+            ))}
+          </ListSection>
         </div>
       </div>
     </Shell>
+  );
+}
+
+function StatLink({ href, label, value, note, isLoading, alert }: {
+  href: string;
+  label: string;
+  value: number;
+  note: string;
+  isLoading: boolean;
+  alert?: boolean;
+}) {
+  return (
+    <Link href={href} className="min-w-0 rounded-2xl border border-border/70 bg-card p-3.5 transition-transform active:scale-[0.98] sm:p-5">
+      <p className="truncate text-sm font-medium text-muted-foreground">{label}</p>
+      <div className={cn('mt-1 text-2xl font-bold tabular-nums sm:text-3xl', alert ? 'text-destructive' : 'text-foreground')}>
+        {isLoading ? <Skeleton className="my-1 h-6 w-10" /> : value}
+      </div>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">{note}</p>
+    </Link>
+  );
+}
+
+function ListSection({ title, href, linkLabel, children }: {
+  title: string;
+  href: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="flex items-center justify-between pl-1">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <Link href={href} className="flex h-11 items-center px-2 text-sm font-semibold text-secondary">{linkLabel}</Link>
+      </div>
+      <Card className="overflow-hidden">{children}</Card>
+    </section>
   );
 }

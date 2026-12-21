@@ -18,17 +18,12 @@ export default function SettingsPage() {
   };
 
   return (
-    <Shell>
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div>
-          <h1 className="text-3xl font-headline font-bold">Studio Settings</h1>
-          <p className="text-muted-foreground">Customize your boutique branding and communication.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <Card className="border-none shadow-md">
+    <Shell title="Settings" subtitle="Customize your boutique branding and communication.">
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:gap-6">
+          <Card>
             <CardHeader>
-              <CardTitle className="font-headline">Boutique Details</CardTitle>
+              <CardTitle className="text-lg">Boutique details</CardTitle>
               <CardDescription>Manage how your shop appears on invoices.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -39,33 +34,33 @@ export default function SettingsPage() {
               <div className="space-y-2">
                 <Label htmlFor="address">Location Address</Label>
                 <div className="relative">
-                  <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <MapPin className="absolute left-3.5 top-4 h-4 w-4 text-muted-foreground" />
                   <Textarea id="address" className="pl-10" defaultValue="Thekkummuri, Tirur, Kerala" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="ph1">Phone 1</Label>
-                  <Input id="ph1" defaultValue="8113081120" />
+                  <Input id="ph1" type="tel" inputMode="tel" defaultValue="8113081120" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="ph2">Phone 2</Label>
-                  <Input id="ph2" defaultValue="9961264495" />
+                  <Input id="ph2" type="tel" inputMode="tel" defaultValue="9961264495" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-md">
+          <Card>
             <CardHeader>
-              <CardTitle className="font-headline">Communication</CardTitle>
+              <CardTitle className="text-lg">Communication</CardTitle>
               <CardDescription>WhatsApp and social media settings.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="insta">Instagram Handle</Label>
                 <div className="relative">
-                  <Instagram className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Instagram className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input id="insta" className="pl-10" defaultValue="@isra.ethnic" />
                 </div>
               </div>
@@ -79,17 +74,17 @@ export default function SettingsPage() {
                   }
                 />
               </div>
-              <div className="p-4 bg-secondary/5 rounded-lg flex gap-3 text-secondary">
+              <div className="flex gap-3 rounded-xl bg-muted p-4">
                 <Info className="h-5 w-5 shrink-0" />
-                <p className="text-xs leading-relaxed">This message will be sent automatically to customers via WhatsApp after invoice generation.</p>
+                <p className="text-sm leading-relaxed">This message will be sent automatically to customers via WhatsApp after invoice generation.</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
         <div className="flex justify-end">
-          <Button onClick={handleSave} size="lg" className="bg-primary px-12 shadow-xl">
-            <Save className="mr-2 h-4 w-4" /> Save All Changes
+          <Button onClick={handleSave} size="lg" className="w-full sm:w-auto">
+            <Save /> Save changes
           </Button>
         </div>
       </div>

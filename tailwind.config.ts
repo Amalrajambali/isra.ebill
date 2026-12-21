@@ -3,6 +3,8 @@ import type {Config} from 'tailwindcss';
 
 export default {
   darkMode: ['class'],
+  // Stops hover styles sticking after a tap on touch screens.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -11,8 +13,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['PT Sans', 'sans-serif'],
-        headline: ['Playfair Display', 'serif'],
+        body: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        headline: ['var(--font-headline)', 'Georgia', 'serif'],
         code: ['monospace'],
       },
       colors: {
@@ -46,6 +48,14 @@ export default {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
+        success: 'hsl(var(--success))',
+        warning: 'hsl(var(--warning))',
+        whatsapp: 'hsl(var(--whatsapp))',
+        gold: 'hsl(var(--gold))',
+        hero: {
+          DEFAULT: 'hsl(var(--hero))',
+          foreground: 'hsl(var(--hero-foreground))',
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -68,6 +78,9 @@ export default {
         },
       },
       borderRadius: {
+        '3xl': '1.75rem',
+        '2xl': '1.25rem',
+        xl: '0.875rem',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',

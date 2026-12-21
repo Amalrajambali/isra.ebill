@@ -213,7 +213,7 @@
 
 .thanksTitle {
   margin: 0;
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-headline), Georgia, serif;
   font-size: 19px;
   line-height: 1.4;
   color: #4f2633;
@@ -249,7 +249,7 @@
 
 .festiveTitle {
   margin: 0;
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-headline), Georgia, serif;
   font-size: 24px;
   font-weight: 700;
   line-height: 1.3;
